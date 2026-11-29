@@ -15,9 +15,9 @@ Testing is straightforward - create some files inside the volume mount and exami
 # start a container with the root filesystem mounted to /host
 $ docker run --rm -it -v /home/ubuntu:/root -v /:/host ubuntu
 # use the 'echo' shell built-in to modify a monitored file on the host
-root@e096671bca2c:/$ echo test > /host/tmp/breakout_test.txt
+root@e096671bca2c:/# echo test > /host/tmp/breakout_test.txt
 # use the 'echo' binary to modify a monitored file on the host
-root@e096671bca2c:/$ /usr/bin/echo test > /host/tmp/breakout_test.txt
+root@e096671bca2c:/# /usr/bin/echo test > /host/tmp/breakout_test.txt
 ```
 
 We can also write a really simple C program to perform the same activity, since we don't need built-in tools to write files.

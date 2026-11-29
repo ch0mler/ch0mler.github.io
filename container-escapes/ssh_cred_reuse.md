@@ -20,7 +20,7 @@ $ cat ~/.ssh/id_rsa.pub >> ~/.ssh/authorized_keys
 # note the container's username is also 'ubuntu', just like the host's
 $ docker run --rm -it -v ~/.ssh:/home/ubuntu/.ssh ubuntu
 # ssh back into the host via the shared SSH key
-root@b264b5ae0319:/$ su ubuntu
+root@b264b5ae0319:/# su ubuntu
 ubuntu@b264b5ae0319:/$ cd ~
 ubuntu@b264b5ae0319:~$ ssh ubuntu@172.17.0.1
 ```

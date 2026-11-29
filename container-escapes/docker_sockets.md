@@ -29,7 +29,7 @@ root@c9d12c7e246b:/# curl -s --unix-socket /var/run/docker.sock -X POST -H "Cont
     -d '{"Image": "alpine", "Cmd": ["sleep", "1000"], "AttachStdin": false, "AttachStdout": false, "AttachStderr": false, "Tty": false, "OpenStdin": false}' \
     http://localhost/containers/create?name=breakout | jq -r '.Id' > /container_id.txt
 # we've created the container,  but we also have to run it now
-root@c9d12c7e246b:/$ curl -s --unix-socket /var/run/docker.sock -X POST http://localhost/containers/$(cat /container_id.txt)/start
+root@c9d12c7e246b:/# curl -s --unix-socket /var/run/docker.sock -X POST http://localhost/containers/$(cat /container_id.txt)/start
 ```
 
 In a separate window on our host, we can confirm two containers are running now:
