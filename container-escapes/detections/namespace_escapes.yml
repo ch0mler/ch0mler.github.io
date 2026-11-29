@@ -53,7 +53,7 @@ detection:
     condition: nsenter and target_flag
 ---
 title: Interactive nsenter namespace escape across audit records
-id: 2e5e1612-23d8-479d-ad13-2ca58c88193f
+id: 9ec03ba6-0015-4a3d-9fc6-38fe6ea76b36
 author: ch0mler
 date: 2026-11-28
 status: experimental
