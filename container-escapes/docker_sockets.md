@@ -34,7 +34,7 @@ root@c9d12c7e246b:/$ curl -s --unix-socket /var/run/docker.sock -X POST http://l
 
 ## Detection
 
-### How It Works
+### Investigation
 
 There are quite a few more logs to sift through with these types of escapes, mainly due to
 the use of multiple distinct processes to setup and prepare the new containers being launched.
@@ -138,7 +138,7 @@ type=SYSCALL msg=audit(06/19/26 21:14:51) : arch=x86_64 syscall=execve success=y
 
 **Note**: The container ID of `b3c781aecce8` was shortened in these audit logs for readability.
 
-### Open Source Rules
+### Detection Rules
 
 Elastic has posted some detection rules for monitoring Docker socket abuse, though one of them is a little brittle given it relies on command line argument matching.
 

@@ -1,6 +1,8 @@
 ---
 title: Successful SSH Authentication from Docker Bridge Network
 id: 6f0315e8-5869-47bc-93b1-23fdf012e58d
+author: ch0mler
+date: 2026-11-28
 status: experimental
 description: Detects successful SSH authentication from the default Docker bridge network.
 logsource:
@@ -17,6 +19,8 @@ level: medium
 ---
 title: Failed SSH Username from Docker Bridge Network
 id: b9f375c1-ce35-4587-ae89-e32756d88621
+author: ch0mler
+date: 2026-11-28
 status: experimental
 description: Detects failed SSH authentication via the "Invalid user" message from the default Docker bridge network.
 logsource:
@@ -33,6 +37,8 @@ level: low
 ---
 title: Possible SSH brute force attempt from Docker container
 id: ccaf6587-f9b3-4fa1-a56b-9e1708d2f1e4
+author: ch0mler
+date: 2026-11-28
 status: experimental
 description: Detects 5+ failed SSH authentication attempts within 1 minute from the default Docker bridge network.
 logsource:

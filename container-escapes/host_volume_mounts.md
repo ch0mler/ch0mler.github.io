@@ -66,7 +66,7 @@ The `auditd` framework can monitor the usual file open/create/modify syscalls, a
 This is a difficult thing to scale, which is why nearly every Linux EDR filters the areas of the filesystem that it monitors.
 Additionally, the maxim that [everything is a file](/linux-overview/linux-filesystem) means a lot of these syscalls are used for more than reading and writing regular files.
 
-### How It Works
+### Investigation
 
 If a container has access to the host via a volume mount, it shouldn't be too surprising that said container can read/write to it.
 The implications of sharing filesystems can be more dangerous than it initially appears though, especially since so many subsystems allow interaction via virtual filesystems (e.g. reading environment variables from the `/proc` filesystem).
@@ -156,3 +156,5 @@ type=SYSCALL msg=audit(06/22/26 17:29:08) : arch=x86_64 syscall=openat success=y
     auid=unset uid=root gid=root euid=root suid=root fsuid=root egid=root sgid=root fsgid=root
     tty=pts0 ses=unset comm=breakout_test exe=/breakout_test subj=docker-default key=test_filemod
 ```
+
+### Detection Rules

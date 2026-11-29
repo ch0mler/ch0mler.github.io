@@ -75,7 +75,7 @@ PID     COMMAND                 PPID    IPCNS       MNTNS       NETNS       PIDN
 The `auditd` framework can be set up to monitor namespace modifications by watching the `setns` and `unshare` syscalls.
 These two syscalls are actually extremely common, especially on any system using containers (think K8s nodes, production build pipelines, or developer workstations), but namespace modification does leave some tell-tale signs in the audit trail.
 
-### How It Works
+### Investigation
 
 We can create a new process and set its namespace using the `nsenter` tool fairly easily.
 This escape works by spawning a new shell (could be any binary, but a shell is easy)
@@ -128,10 +128,18 @@ the process initiating this request is also key to detecting this attack in cont
 Additionally, if you've read my [container-lab](/container-lab/) writeup series, you'll know that namespaces often need to be
 paired to offer true isolation, and the reverse is true for breaking out of them.
 
-### Open Source Rules
+### Detection Rules
 
 I'd be remiss not to mention there are some open source rules for detecting this behavior:
 
 * Elastic's [Nsenter to PID Namespace via Auditd](https://github.com/elastic/detection-rules/blob/main/rules/linux/privilege_escalation_auditd_nsenter_target_host_pid.toml)
 * Elastic's [Potential Docker Escape via Nsenter](https://github.com/elastic/detection-rules/blob/main/rules/linux/privilege_escalation_docker_escape_via_nsenter.toml)
 * Elastic's [Potential Privilege Escalation via unshare and UID Change](https://github.com/elastic/detection-rules/blob/main/rules/linux/privilege_escalation_overlayfs_local_privesc.toml)
+
+In addition to those, we can use the [constants defined in the Linux source](https://github.com/torvalds/linux/blob/3dbdc13bd4b313b3d94c0f719378a4641a39db46/include/uapi/linux/sched.h#L28-L33)
+to narrow our results to just commands with at least the PID and NET namespaces.
+To further reduce FPs, we can also restrict results to interactive terminals with the `tty` field name.
+
+```yaml
+{% include_relative detections/namespace_escapes.yml %}
+```

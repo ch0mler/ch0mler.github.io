@@ -1,0 +1,71 @@
+---
+title: Clone multiple namespaces with interactive nsenter
+id: 2e5e1612-23d8-479d-ad13-2ca58c88193f
+author: ch0mler
+date: 2026-11-28
+status: experimental
+description: Detects an interactive instance of nsenter cloning PID 1 namespaces for potential container escape.
+references:
+    - https://www.man7.org/linux/man-pages/man2/setns.2.html
+    - https://github.com/torvalds/linux/blob/3dbdc13bd4b313b3d94c0f719378a4641a39db46/include/uapi/linux/sched.h#L28-L33
+logsource:
+    category: process_creation
+    product: linux
+    service: auditd
+level: medium
+detection:
+    clone_multi_ns:
+        type: SYSCALL
+        comm: nsenter
+        syscall: setns
+        a1|gt: 0x60000000   # at least CLONE_NEWPID & CLONE_NEWNET
+    interactive_nsenter:
+        type: SYSCALL
+        comm: nsenter
+        tty|startswith:     # interactive shells fill in this field
+            - pts
+            - tty
+    condition: clone_multi_ns and interactive_nsenter
+---
+title: Nsenter targeting PID 1 and spawning shell
+id: 3902cc91-ea4e-449d-9e77-3c756544aa16
+author: ch0mler
+date: 2026-11-28
+status: experimental
+description: Detects nsenter using PID 1 namespaces for process context
+references:
+    - https://www.man7.org/linux/man-pages/man1/nsenter.1.html
+logsource:
+    category: process_creation
+    product: linux
+    service: auditd
+level: low
+detection:
+    nsenter:
+        type: PROCTITLE
+        proctitle|startswith:
+            - nsenter
+    target_flag:
+        type: PROCTITLE
+        proctitle:
+            - " --target 1 "
+            - " -t 1 "
+    condition: nsenter and target_flag
+---
+title: Interactive nsenter namespace escape across audit records
+id: 2e5e1612-23d8-479d-ad13-2ca58c88193f
+author: ch0mler
+date: 2026-11-28
+status: experimental
+description: Detects an interactive nsenter setns targeting process 1 when the related PROCTITLE, PATH, CWD, and SYSCALL audit records share an audit message identifier.
+correlation:
+    type: temporal
+    rules:
+        - 2e5e1612-23d8-479d-ad13-2ca58c88193f
+        - 3902cc91-ea4e-449d-9e77-3c756544aa16
+    group-by:
+        - msg
+    timespan: 1s
+falsepositives:
+    - Legitimate interactive use of nsenter to enter process 1 namespaces
+level: high
