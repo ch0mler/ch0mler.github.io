@@ -15,7 +15,7 @@ so long as the key is authorized for the host urnning the container we're escapi
 
 ```sh
 # first prep the host by allowing an SSH key to log in
-$ cat /home/ubuntu/.ssh/id_rsa.pub >> /home/ubuntu/.ssh/authorized_keys
+$ cat ~/.ssh/id_rsa.pub >> ~/.ssh/authorized_keys
 # spawn a container with the SSH key from the host mounted as a volume
 # note the container's username is also 'ubuntu', just like the host's
 $ docker run --rm -it -v ~/.ssh:/home/ubuntu/.ssh ubuntu
@@ -28,19 +28,31 @@ ubuntu@b264b5ae0319:~$ ssh ubuntu@172.17.0.1
 Once the SSH session on the host has been opened, we can check out the new user login session from the host:
 
 ```sh
-$ systemd-cgls -u user-1000.slice
+$ systemd-cgls -u user-1000.slice --no-pager
 Unit user-1000.slice (/user.slice/user-1000.slice):
-|--user@1000.service
+├─user@1000.service
     ...<removed for brevity>...
-|--session-64.scope
-|   |--33693 sshd: ubuntu [priv]
-|   |--33748 sshd: ubuntu@pts/4
-|   |--33749 -bash
-|   |--33800 systemd-cgls -u user-1000.slice
-|   |--33801 pager
+└─session-7.scope
+   ├─13617 sshd: ubuntu [priv]
+   ├─13630 sshd: ubuntu@pts/3
+   ├─13631 -bash
+   └─13773 systemd-cgls -u user-1000.slice --no-pager
 ```
 
-We can also consult the SSH authentication logs at `/var/log/auth.log` to see this in action (more below).
+Additionally, if we examine the namespaces of our new SSH session the same way we do for the kernel namespace escape,
+we can see all the SSH daemon decendents have different namespaces from our container processes - the escape in action!
+
+```sh
+$ sudo ps -p 11725,13616,13617,13630,13631 -o pid,args,ppid,ipcns,mntns,netns,pidns,userns,utsns
+    PID COMMAND                        PPID      IPCNS      MNTNS      NETNS      PIDNS     USERNS      UTSNS
+  11725 /bin/bash                     11700 4026533394 4026533392 4026533397 4026533395 4026531837 4026533393   # the interactive shell in our container
+  13616 ssh -i ./.ssh/ctr_test ubun   13047 4026533394 4026533392 4026533397 4026533395 4026531837 4026533393   # the escaping SSH client
+  13617 sshd: ubuntu [priv]           13270 4026531839 4026531832 4026531833 4026531836 4026531837 4026531838   # SSH daemon process setting up the shell
+  13630 sshd: ubuntu@pts/3            13617 4026531839 4026531832 4026531833 4026531836 4026531837 4026531838   # actual SSH remote shell process
+  13631 -bash                         13630 4026531839 4026531832 4026531833 4026531836 4026531837 4026531838   # terminal spawned by escaped SSH process
+```
+
+We can also consult the SSH authentication logs at `/var/log/auth.log` to generate some new detection ideas.
 
 ## Detection
 
@@ -54,11 +66,11 @@ The new session will then look like any other user login session, except for its
 
 As far as detection goes, reviewing SSH authentication logs in addition to Auditd telemetry should be a high-confidence source of identifying escapes.
 Successful connections from the Docker bridge IP (`172.17.0.2`) can be a good indicator, but not every container runtime uses the same bridge network.
-Additionally, we can tell the SSH request came from a namespaced user (`ubuntu(uid=0)` instead of `uid=1000`),
-but this would be based on the typical container image definition.
-This type of information would be more useful during forensic analysis after an incident has already been initiated.
 
-### How It Works
+Podman, for example, uses the `10.88.0.0/16` subnet by default ([source](https://docs.podman.io/en/latest/markdown/podman-network.1.html#podman-network)).
+New Podman networks then range from `10.89.0.0/24` to `10.255.255.0/24` as well, so this can require a fair bit of familiarity with your container deployment.
+
+### Investigation
 
 Below is a snapshot of the SSH authentication logs showing a connection from a local container to the SSH daemon:
 
@@ -73,18 +85,22 @@ Below is a snapshot of the SSH authentication logs showing a connection from a l
 
 One important attribute of this login session is displayed on the first line: `Accepted publickey for ubuntu from 172.17.0.2`.
 This gives us the source IP for the connection attempt, which translates to our Docker container's IP.
-
-The last line is also interesting here: `session opened for user ubuntu(uid=1000) by ubuntu(uid=0)`
-since I am logging into my host `ubuntu` account (uid=1000) by the container `ubuntu` account (uid=0), SSH records bother usernames.
-It might make more sense to read this as the following:
+Looking at all similar lines in my local auth logs shows how easily this stands out.
 
 ```sh
-2026-06-19 HOSTNAME sshd[33693]: pam_unix(sshd:session): session opened for user host-user(uid=1000) by contained-root(uid=0)
+$ grep -a 'Accepted publickey' /var/log/auth.log
+2026-06-19 laptop sshd[31609]: Accepted publickey for ubuntu from ::1 port 54874 ssh2: RSA SHA256:<blah>
+2026-06-19 laptop sshd[33585]: Accepted publickey for ubuntu from ::1 port 50526 ssh2: RSA SHA256:<blah>
+2026-06-19 laptop sshd[33693]: Accepted publickey for ubuntu from 172.17.0.2 port 53452 ssh2: RSA SHA256:<blah>
+2026-06-19 laptop sshd[35225]: Accepted publickey for ubuntu from ::1 port 35316 ssh2: RSA SHA256:<blah>
 ```
 
-Additionally, just like our host volume mounts, the SSH process records the uid of the contained user *from the container's perspective*.
-The contained user is not actually running as the root user on the host, but SSH records it as uid=0 anyway.
-
-### Open Source Rules
+### Detection Rules
 
 From an endpoint perspective, this is difficult to detect. From an application perspective, we'll have an easier time.
+By focusing on both successful and unsuccessful attempts, we'll be able to begin investigations before an attacker
+has successfully escaped our container environment to the host.
+
+```yaml
+{% include_relative detections/ssh_cred_reuse.yml %}
+```
