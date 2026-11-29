@@ -1,0 +1,44 @@
+---
+title: Interaction with container socket address
+id: 5e614c7d-8a8a-4f70-ae67-44d00c2be164
+author: ch0mler
+date: 2026-11-29
+status: experimental
+description: Detects audit events containing a Docker or containerd UNIX socket address.
+logsource:
+    category: process_creation
+    product: linux
+    service: auditd
+level: low
+detection:
+    selection:
+        type: SOCKADDR
+        saddr.saddr_fam: local
+        saddr.path|contains:
+            - /docker.sock
+            - /containerd/containerd.sock
+    condition: selection
+---
+title: Curl interacting with container socket
+id: 8ff50607-aa6a-4a7e-a19d-8a8104423b2f
+author: ch0mler
+date: 2026-11-29
+status: experimental
+description: Detects curl interacting with common container sockets, such as docker.sock
+logsource:
+    category: process_creation
+    product: linux
+    service: auditd
+level: low
+detection:
+    curl:
+        type: PROCTITLE
+        proctitle|contains|all:
+            - curl
+            - "--unix-socket"
+    common_container_sockets:
+        type: PROCTITLE
+        proctitle|contains:
+            - /docker.sock
+            - /containerd/containerd.sock
+    condition: curl and common_container_sockets

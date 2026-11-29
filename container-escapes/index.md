@@ -35,9 +35,7 @@ $ cat /etc/audit/audit.rules
 -b 8192
 -f 1
 --loginuid-immutable
--a always,exit -F arch=b32 -S clone -F a0&0x7C020000 -F key=container-create
 -a always,exit -F arch=b64 -S clone -F a0&0x7C020000 -F key=container-create
--a always,exit -F arch=b32 -S unshare,setns -F key=container-config
 -a always,exit -F arch=b64 -S unshare,setns -F key=container-config
 --backlog_wait_time 60000
 -a never,exclude -F msgtype=CRED_ACQ
@@ -49,9 +47,8 @@ $ cat /etc/audit/audit.rules
 -a never,exclude -F msgtype=USER_CMD
 -a never,exclude -F msgtype=CHUSER_ID
 -a never,exclude -F msgtype=CHGRP_ID
--a never,exclude -F msgtype=SOCKADDR
--a always,exit -F arch=b32 -S execve -S execveat -k process_creation
 -a always,exit -F arch=b64 -S execve -S execveat -k process_creation
+-a always,exit -F arch=b64 -S connect -k netconn
 -a always,exit -F arch=b64 -F path=/tmp/breakout_test.txt -F perm=rwxa -F key=breakout_file
 ```
 
