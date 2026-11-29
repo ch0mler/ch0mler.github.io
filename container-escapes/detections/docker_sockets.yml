@@ -10,6 +10,9 @@ logsource:
     product: linux
     service: auditd
 level: low
+falsepositives:
+    - Container management tools, such as Docker CLI, Podman, and runc
+    - Container orchestration platforms like Kubernetes and OpenShift
 detection:
     selection:
         type: SOCKADDR
