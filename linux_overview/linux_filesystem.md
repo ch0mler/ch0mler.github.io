@@ -67,10 +67,6 @@ authorization through the metadata stored on it.
 
 ### Regular Files
 
-| inode | owner | group | creation |
-|--|--|--|--|
-| 2552007 | user | user | 2020-02-23T12:00:00 |
-
 This is the closest to what most would consider a "file".
 It is some blob of content mapped to a location on a hard drive connected to your computer.
 Each file gets its own inode, which is a unique identifier plus some metadata about the content, such as:
@@ -79,6 +75,10 @@ Each file gets its own inode, which is a unique identifier plus some metadata ab
 * Last modification time
 * Owning user/group
 * Access permissions for user/group/everyone else
+
+| inode | owner | group | creation |
+|--|--|--|--|
+| 2552007 | user | user | 2020-02-23T12:00:00 |
 
 ```txt
 00000000  4c 6f 72 65 6d 20 69 70  73 75 6d 20 64 6f 6c 6f  |Lorem ipsum dolo|
@@ -92,6 +92,11 @@ Each file gets its own inode, which is a unique identifier plus some metadata ab
 
 ### Directories
 
+Directories are simply maps of other file entries to a location.
+In this example, the directory `/home/user/` (inode=2551360) maps 3 other inodes for
+`pw.txt`, `lorem.txt`, and `ssn.txt` along with metadata to control access.
+In reality, directories also store information about parents to enable the filesystem hierarchy most familiar to us.
+
 | path | inode | creation |
 |--|--|--|
 | 2551360 | /home/user/ | 2020-02-23T12:00:00 |
@@ -99,21 +104,9 @@ Each file gets its own inode, which is a unique identifier plus some metadata ab
 | 2552007 | /home/user/lorem.txt | 2020-02-23T12:00:02 |
 | 2554444 | /home/user/ssn.txt | 2020-02-23T12:00:03 |
 
-Directories are simply maps of other file entries to a location.
-In this example, the directory `/home/user/` (inode=2551360) maps 3 other inodes for
-`pw.txt`, `lorem.txt`, and `ssn.txt` along with metadata to control access.
-
-In reality, directories also store information about parents to enable the filesystem hierarchy most familiar to us.
-
 ![Directories](/linux_overview/images/directories.png)
 
 ### Symbolic Links and Hard Links
-
-| path | inode | owner | group | creation |
-|--|--|--|--|--|
-| /home/user/lorem.txt | 2552007 | user | user | 2020-02-23T12:00:00 |
-| /home/user/symlink | 2553590 | user | user | 2020-02-23T12:00:01 |
-| /home/user/hardlink | 2552007 | user | user | 2020-02-23T12:00:02 |
 
 There are two types of links in a typical UNIX filesystem: symbolic links (symlinks) and hard links.
 Both of these can be used to point to another file on the system like Windows shortcut files (`.lnk`),
@@ -129,9 +122,23 @@ If the original filesystem location changes, the hardlink is stable, because it 
 than the file location. These can only be created within the same filesystem partition though, because inodes
 are unique to a partition. Trying to move one side of a hardlink to a new partition will break the link due to the inode changing.
 
+| path | inode | owner | group | creation |
+|--|--|--|--|--|
+| /home/user/lorem.txt | 2552007 | user | user | 2020-02-23T12:00:00 |
+| /home/user/symlink | 2553590 | user | user | 2020-02-23T12:00:01 |
+| /home/user/hardlink | 2552007 | user | user | 2020-02-23T12:00:02 |
+
 ![Links](/linux_overview/images/links.png)
 
 ### Devices
+
+Devices are treated just like other files. While many correspond to physical devices like
+hard drives and network interfaces, there are special device types and filesystems that have no physical equivalent.
+
+Two of the most common types of special devices are `/dev/null` and `/dev/random`.
+Another common type of pattern observed in security incidents is `/dev/tcp/<IP>/<PORT>`, which is a special file-like
+representation of a TCP network socket on the specified port.
+There's a great [Stack Overflow explanation of this concept here](https://stackoverflow.com/a/76899753) as well.
 
 | path | inode | owner | group | creation |
 |--|--|--|--|--|
@@ -142,15 +149,15 @@ are unique to a partition. Trying to move one side of a hardlink to a new partit
 
 ### Pipes and Named Pipes
 
-| path | inode | owner | group | creation |
-|--|--|--|--|--|
-| -- | -- | -- | -- | -- |
-| /home/user/p | 3565550 | user | user | 2020-02-23T12:05:00 |
-
 Unnamed pipes ("regular pipes" or just "pipes") do not have a reference on the filesystem.
 They are purely memory-based objects even though file descriptors are passed between processes to allow communication with them.
 
 On the other hand, named pipes do have a reference on the filesystem, complete with inode and ownership metadata.
+
+| path | inode | owner | group | creation |
+|--|--|--|--|--|
+| -- | -- | -- | -- | -- |
+| /home/user/p | 3565550 | user | user | 2020-02-23T12:05:00 |
 
 ![Pipes](/linux_overview/images/pipes.png)
 

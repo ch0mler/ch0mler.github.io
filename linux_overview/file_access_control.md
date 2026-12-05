@@ -144,11 +144,15 @@ finding files that allow privilege escalation using the SUID bit.
 
 **Command**: `chown tim /tmp/some_app_dir/app.rb`
 
-### 2. User Execution
+![chown_dir](/linux_overview/images/chown_dir.png)
 
-**Scenario**: Allowing the owning user full access to a file
+### 2. Enabling All Permissions
+
+**Scenario**: Allowing all users full access to a file
 
 **Command**: `chmod +rwx /usr/bin/bash`
+
+![chmod+rwx](/linux_overview/images/chmod_user_exec.png)
 
 ### 3. Locking Down a Directory
 
@@ -156,11 +160,15 @@ finding files that allow privilege escalation using the SUID bit.
 
 **Command**: `chmod 700 ~/.ssh/`
 
+![chmod_complex](/linux_overview/images/chmod_complex.png)
+
 ### 4. Setting the SUID Bit on a Binary
 
 **Scenario**: Allowing any executing user the ability to execute a binary with the owning user's permissions
 
 **Command**: `chmod u+s /usr/bin/bash`
+
+![chmod_suid](/linux_overview/images/chmod_suid.png)
 
 ### 5. Finding SUIDs for Privilege Escalation
 
