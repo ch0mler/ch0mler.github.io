@@ -13,8 +13,6 @@ weight: 6.0
 
 ## The init process
 
-[https://tldp.org/HOWTO/HighQuality-Apps-HOWTO/boot.html](https://tldp.org/HOWTO/HighQuality-Apps-HOWTO/boot.html)
-
 ### System Initialization
 
 ### Responsibilities
@@ -40,8 +38,6 @@ With dozens or hundreds of scripts, it is near impossible to manage.
 
 What happens if you need to insert a new script in the middle of execution?
 
-[https://blog.darknedgy.net/technology/2020/05/02/0/](https://blog.darknedgy.net/technology/2020/05/02/0/)
-
 ### The Solution
 
 > Executing shell scripts in serial **SUCKS**
@@ -65,3 +61,8 @@ Have a backup system? Wait for the filesystem to show up to do backups.
 #### systemd
 
 #### Upstart
+
+## Sources
+
+* [TLDP How-To: Starting Your Software Automatically on Boot](https://tldp.org/HOWTO/HighQuality-Apps-HOWTO/boot.html) 
+* [systemd, 10 years later: a historical and technical retrospective](https://blog.darknedgy.net/technology/2020/05/02/0/)

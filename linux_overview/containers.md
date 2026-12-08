@@ -24,9 +24,30 @@ What benefits do containers give us over a process like virtualization?
 
 The hallmarks of containers are:
 
-1. **Lightweight** - they are limited to just enough resources to function
-2. **Portable** - thanks to apps like Docker, container setup is independent of the host
-3. **Isolated** - resources are limited and can be logically grouped together using Linux kernel features
+#### Lightweight
+
+They are limited to just enough resources to function.
+This is a key difference between containers and virtual machines; VMs recreate kernels and system calls,
+while containers reuse the existing kernel and syscalls for things like memory management and process creation.
+
+![lightweight_container](/linux_overview/images/lightweight.png)
+
+#### Portability
+
+Containers can be set up on another host with limited effort.
+Part of why Docker was so successful in the early 2010's was due to its ability to
+easily port Docker image files across hosts, which used to be quite a difficult task depending on the application.
+
+![portable_container](/linux_overview/images/portable.png)
+
+#### Isolation
+
+Resources are limited and can be logically grouped together using Linux kernel features.
+If **Container A** is compromised, it shouldn't affect **Container B** or the host.
+
+Since containers can be set up insecurely, we will see this is not always true, especially in security investigations.
+
+![isolated_container](/linux_overview/images/isolated.png)
 
 ## How do containers work?
 
@@ -45,6 +66,8 @@ Since containers are isolated, restricting the amount of resources available to 
 is a core function - a single container should not be able to exhaust a particular 
 resource and have it affect every other container on the host.
 
+![cgroups](/linux_overview/images/cgroups.png)
+
 ### Namespaces
 
 Much like cgroups, a namespace labels a set of processes, which then have restricted visibility
@@ -61,6 +84,8 @@ into specific resources, such as processes or network interfaces. These specific
 Since container isolation also requires reducing visibility across containers, namespaces are the go-to method for doing so.
 In most cases, multiple types of restrictions must be applied to comprehensively isolate two processes.
 
+![namespaces](/linux_overview/images/namespaces.png)
+
 See my [container-lab](/container-lab/) walkthroughs for step-by-step views into why that is the case.
 
 ### Chroot
@@ -72,6 +97,8 @@ Containers that have been isolated via namespace, but which still have total acc
 can break their isolation boundaries by reading sensitive information about the host from `/proc`,
 or by writing to locations outside their purview.
 Since [everything is a file](/linux-overview/linux-filesystem/), this is highly dangerous for system integrity.
+
+![chroot](/linux_overview/images/chroot.png)
 
 ## Container Technologies
 
@@ -112,14 +139,13 @@ Pre-packaged applications, such as Steam or PowerShell, used to make building an
 
 ### A Generic Container Escape
 
-We'll visualize a container escape using a generic escape sequence going through the Docker socket, such as one [outlined here by Spark42](https://blog.spark42.tech/breaking-the-chains-two-ways-to-escape-a-docker-container/).
+I initially created an example of a generic container escape when giving this talk showing
+how the user interacts with the `containerd` service and `runc` runtime. Since then, I've had the opportunity to dig
+into specific techniques a lot more and included them in my [container-escapes](/container-escapes/) walkthrough.
 
-1. User issues command with the `docker` command line tool
-2. The `docker` CLI tool requests the `containerd` serivce to set up the container
-3. The `containerd` service parses Docker commands, pulls images, and executes the `runc` runtime to actually create the containerized process with appropriate isolation
-4. The `runc` runtime performs low-level actions to create containerized processes according to the user's specifications
-5. The containerized process issues arbitrary commands back to the `containerd` service via the Docker socket
-6. `containerd` interprets the Docker commands and spawns new `runc` processes to set up additional, malicious containers with different isolation boundaries.
+Over the years since I put this training together, there has also been a lot of great content
+put out about detecting malicious container activity. One of my favorites is a breakdown of container escape techniques
+[outlined here by Spark42](https://blog.spark42.tech/breaking-the-chains-two-ways-to-escape-a-docker-container/).
 
 ## Sources
 
