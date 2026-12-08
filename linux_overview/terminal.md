@@ -51,7 +51,7 @@ Calls to the `openat` syscall will return these to the process for further actio
 Input/Output redirection hearkens back to one of the core UNIX tenants: write programs to work together.
 By attaching the output of one program to the input of another, we instantly achieve this.
 
-While redirection is commonly seen in shell commands, but EDRs cannot easily record them unless they are wrapped in a `sh -c` command.
+While redirection is commonly seen in shell commands, EDRs cannot easily record them unless they are wrapped in a `sh -c` command.
 This is because redirection in this manner is actually a function of the shell process,
 not a behavior that can be interpreted by the kernel, where EDRs watch for signals.
 
@@ -62,7 +62,7 @@ There are some standard redirection symbols used across shells:
 Symbol: `|`
 
 Anonymous pipes link STDOUT from one process to STDIN of a second process, and they allow simple tools to accomplish complex tasks.
-See my section on pipes in [/linux-overview/linux-filesystem/](/linux-overview/linux-filesystem/)
+See my section on pipes in [The Linux Filesystem](/linux-overview/linux-filesystem/)
 for a look into how they're represented on the filesystem.
 
 Searching for the term "root" in the `/var/log/auth.log` file via pipe redirection:

@@ -153,6 +153,7 @@ Unnamed pipes ("regular pipes" or just "pipes") do not have a reference on the f
 They are purely memory-based objects even though file descriptors are passed between processes to allow communication with them.
 
 On the other hand, named pipes do have a reference on the filesystem, complete with inode and ownership metadata.
+You'll also see named pipes referred to as "FIFO": "First In, First Out".
 
 | path | inode | owner | group | creation |
 |--|--|--|--|--|
