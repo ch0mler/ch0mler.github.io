@@ -15,6 +15,11 @@ weight: 6.0
 
 ### System Initialization
 
+Here is a very high-level diagram of a boot process.
+The system hardware from UEFI/BIOS jumpstarts this process when the computer is turned on,
+which loads the kernel. The kernel is then responsible for setting up peripherals, setting up
+memory management, and ultimately starting the operating system and user applications.
+
 ![System Initialization](/linux_overview/images/system_init.png)
 
 ### Responsibilities
