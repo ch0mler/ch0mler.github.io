@@ -1,7 +1,7 @@
 ---
 layout: series
-title: Linux User Initialization
-permalink: /linux-overview/user-initialization/
+title: Linux User Space Initialization
+permalink: /linux-overview/initialization/
 series: Linux for Security Analysts
 weight: 6.0
 ---
@@ -15,15 +15,68 @@ weight: 6.0
 
 ### System Initialization
 
+![System Initialization](/linux_overview/images/system_init.png)
+
 ### Responsibilities
+
+The `init` process is responsible for launching user space (as opposed to kernel space),
+and for managing new and orphaned processes. It is always PID 1, though
+that does not mean it is the very first action performed by the Linux kernel.
+
+Once the system services are fully executed, `init` waits for one of the following events:
+
+* A process ends (exits on its own or is killed)
+* Power events (shutdown, hibernate)
+* Runlevel changes
+
+Older versions of `init` launched processes serially, but newer versions do so in parallel to speed things up.
 
 ### Runlevels
 
+Runlevels (systemd also calls these targets)
+are groups of services responsible for setting up the system for a specific role.
+While most Linux distros typically use 6 runlevels, only 3 are actually required for a functioning system:
+Halt, Single-user Mode, and Reboot.
+
+Table pulled from [TLDP 9.3 Run Levels](https://tldp.org/LDP/sag/html/run-levels-intro.html):
+
+| Runlevel ID | Description |
+| -- | -- |
+| 0 | Halt the system |
+| 1 | Single-user mode (typically administration) |
+| 2 | Local Multiuser with Networking but without network service (like NFS) |
+| 3 | Full Multiuser with Networking |
+| 4 | Not Used Conventionally |
+| 5 | Full Multiuser with Networking and X Windows(GUI) |
+| 6 | Reboot |
+
 ### Power Events
+
+The init process is set up to run certain tasks if a power-related notification occurs.
+
+**pf** (Power Failure) shuts the system down as gracefully as possible.
+
+**pr** (Power Restored) interrupts the "pf" process if power is restored before shutdown begins.
 
 ### Orphaned Processes
 
+Orphaned processes are child processes whose parents terminated before they did. Kind morbid.
+When this happens, the `init` process is responsible for taking over the child's lifecycle, because
+`init` won't die until the system shuts down and all processes die.
+
+There's a nice, succinct explanation for how this works on [LinuxQuestions.org](https://www.linuxquestions.org/questions/linux-general-1/how-does-init-adopt-orphaned-processes-4175632363/#post5870131)
+
+>  In a way, it's like init being a perpetual guest on Maury and always being told, "You are the father."
+
 ### Zombie Processes
+
+This is sort of the opposite of the orphaned process cleanup. When child processes terminate, they
+send a signal to their parents to indicate they are exiting. If the parent doesn't properly interpret that signal,
+the child's PID is locked up and unable to be used.
+If this happens often enough with too many zombies, the system can't create any new processes.
+
+After the parent dies, `init` will become its parent, check the exit code, and "kill" the zombie process by
+finally reading the exit code.
 
 ### Startup Scripts
 
