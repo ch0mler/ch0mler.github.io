@@ -8,7 +8,7 @@ weight: 3.0
 
 ## Overview
 
-* Filesystem Ownership - Users, groups, and everyone else
+* Filesystem Ownership
 * Filesystem Permissions
 * Practical Examples
 
@@ -79,10 +79,10 @@ This command removes (`-`) execute (`x`) permission from all other users (`o`) f
 ### Octal Numbering System
 
 There is also an alternative octal format that is commonly seen when doing bulk changes to permissions across different types.
-This is also sometimes called chmod's "absolute mode", and it more closely matches the actual permission bits attached to a file.
+This is also sometimes called `chmod`'s "absolute mode", and it more closely matches the actual permission bits attached to a file.
 
 Since there are 3 different ownership values and 3 basic types of permissions, we can represent these using 9 bits of information.
-Each group of 3 bits leads us to 8 possible values in the range 000 to 111 (0 to 7).
+Each group of 3 bits leads us to 8 possible values in the range `000` to `111` (0 to 7).
 If you've never convert binary to another numbering system before, that conversion process looks roughly like the following:
 
 | Bit | Position | Binary Number | Octal Number |

@@ -95,7 +95,7 @@ Each file gets its own inode, which is a unique identifier plus some metadata ab
 Directories are simply maps of other file entries to a location.
 In this example, the directory `/home/user/` (inode=2551360) maps 3 other inodes for
 `pw.txt`, `lorem.txt`, and `ssn.txt` along with metadata to control access.
-In reality, directories also store information about parents to enable the filesystem hierarchy most familiar to us.
+Directories also store information about parents to enable the filesystem hierarchy most familiar to us.
 
 | path | inode | creation |
 |--|--|--|
@@ -149,7 +149,7 @@ There's a great [Stack Overflow explanation of this concept here](https://stacko
 
 ### Pipes and Named Pipes
 
-Unnamed pipes ("regular pipes" or just "pipes") do not have a reference on the filesystem.
+Unnamed pipes ("regular pipes", "anonymous pipes", or just "pipes") do not have a reference on the filesystem.
 They are purely memory-based objects even though file descriptors are passed between processes to allow communication with them.
 
 On the other hand, named pipes do have a reference on the filesystem, complete with inode and ownership metadata.
@@ -164,8 +164,9 @@ You'll also see named pipes referred to as "FIFO": "First In, First Out".
 
 ### Sockets
 
-Similar to pipes, sockets do not typically have filesystem references, but they do follow the file interface API.
-System utilities can interact with them, and UNIX socket files can have a reference on the filesystem, so tools like `curl` can interact with them.
+Similar to pipes, regular network sockets do not have filesystem references, but they do follow the file interface API, so
+system utilities can interact with them. UNIX socket files do have a reference on the filesystem, so tools like `curl` can interact with them,
+but it takes specific application logic to handle them appropriately.
 One of the most well-known examples of this is `/var/run/docker.sock` - a UNIX socket for interacting with the Docker runtime.
 
 ## Further Reading

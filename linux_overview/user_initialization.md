@@ -91,6 +91,8 @@ Older versions of the system initialization process were fairly straightforward 
 shell scripts in a named directory sequentially based on filenames. The *rc* (run command) system
 trusts what the system administrator has put up with little regard for conflicting services, broken links, etc.
 
+![rc scripts](/linux_overview/images/rc_scripts.png)
+
 The current system runlevel determines which directory is checked for startup scripts - in the example diagram,
 the system is set to `runlevel=3` due to the use of `/etc/rc3.d/` when executing scripts. These scripts are typically
 symbolic links into the `/etc/init.d/` directory with the following pattern:
@@ -127,6 +129,8 @@ As stated previously, *rc* scripts are typically just links into the `/etc/init.
 but they have a consistent interface so other programs can easily interact with them.
 Some common commands are `start`, `stop`, `reload`, `restart`, and `status`, which have been carried
 over into newer init systems like systemd, which we'll cover shortly.
+
+![init scripts](/linux_overview/images/init_scripts.png)
 
 As an example, we can look at the `cron` subsystem's init script to see how these commands are implemented.
 This section shows all of these commands, plus `force-reload`, are supported.
@@ -194,9 +198,11 @@ Have a backup system? Wait for the filesystem to show up to do backups.
 
 ![systemd-bootup](/linux_overview/images/systemd_bootup.png)
 
+Source: [systemd Bootup Process](https://www.freedesktop.org/software/systemd/man/latest/bootup.html)
+
 Most Linux distros nowadays bundle `systemd` as their default init system.
-It [solves all of these problems](https://www.freedesktop.org/software/systemd/man/latest/bootup.html)
-with the unit file concept, sophisticated dependency management, and a parallelized startup process.
+It solves all of these problems with the unit file concept,
+sophisticated dependency management, and a parallelized startup process.
 
 ### Units
 

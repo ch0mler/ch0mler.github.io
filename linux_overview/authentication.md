@@ -21,12 +21,8 @@ From an EDR's perspective, network authentication is generally not relevant, bec
 though enterprise solutions are available, they are not nearly as common as something like
 Active Directory is on Windows.*
 
-Another key difference we'll want to note is that Linux user IDs (UIDs) are much shorter integers such as `0` or `1001`,
-not long strings like the Windows Security Identifiers (SIDs) are.
-
-I do just want to note though, that LDAP and Kerberos servers do exist for Linux environments.
-At the time this talk was created, we were more focused on legacy production servers, and not
-large containerized application clusters, which have their own authentication needs.
+At the time this talk was created, we were more focused on legacy production servers,
+and not large containerized application clusters or enterprise network authentication systems.
 
 *I recently came across this fantastic talk by X-C3LL (also linked below), which goes in detail about AD-joined Linux environments.
 I highly recommend it: [Ticket Please-EuskalHack2026.pdf](https://github.com/X-C3LL/congresos-slides/blob/master/Ticket%20Please-EuskalHack2026.pdf)
@@ -47,6 +43,9 @@ bin:x:2:2:bin:/bin:/usr/sbin/nologin
 sys:x:3:3:sys:/dev:/usr/sbin/nologin
 ...
 ```
+
+Note that Linux user IDs (UIDs) are much shorter integers, such as `0` or `1001`,
+not long strings like Windows Security Identifiers (SIDs).
 
 ### /etc/shadow
 
