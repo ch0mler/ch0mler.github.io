@@ -56,6 +56,8 @@ dst.endswith("sh")
 
 This means we need to identify the name of both the `src` process (the pipe writer) and the `dst` process (the pipe reader).
 
+### Pipe Reader/Writer
+
 For every process, the PID should be tracked so we can gather additional metadata in userspace,
 and the name can be extracted from [/proc/$PID/comm](https://www.man7.org/linux/man-pages/man5/proc_pid_comm.5.html)
 or [/proc/$PID/exe](https://www.man7.org/linux/man-pages/man5/proc_pid_exe.5.html).
@@ -66,14 +68,30 @@ as that would be too much load on the system; we need to first look for a pipe b
 Pipes get created with either the `pipe()` or `pipe2()` syscalls - they are very similar except the latter allows
 for some additional control via parameter flags. We don't really care about the type of pipe right now, so we can treat them equally.
 
+### Pipe Creator
+
+The `pipe()` family of syscalls ([man page here](https://www.man7.org/linux/man-pages/man2/pipe.2.html)) returns both ends of the pipe
+as two file descriptors. We know the reader process and the writer process each only have access to one end of the pipe, so we know
+neither of those processes can be the pipe originator. That really only leaves one process as our pipe creator: the parent process.
+
+The parent process (in our case likely a shell) creates the pipe with one of these syscalls, then passes either the read end
+or write end to the correct child process as a file descriptor. By monitoring this pipe creation process, we can keep state
+until we see the parent fork a new process and pass the file descriptor to it.
+
+### Pipe Direction
+
+Since the parent process is going to be the originator of both our pipe ends, we also need some way of differentiating the two.
+The reader end will have its STDIN (`/proc/$PID/fd/0`) replaced with our pipe file descriptor; the writer end will have its
+STDOUT (`/proc/$PID/fd/1`) replaced with the other pipe file descriptor.
+
 <!-- <TO BE CONTINUED> -->
 
 Now we know we need:
 
 * The process PID
 * The process name via `/proc/$PID/comm` or `/proc/$PID$/exe`
-* The process's standard file descriptors
 * The process creating the pipe via `pipe()` and `pipe2()` syscalls
+* Each process's standard input and standard output
 
 ## MITRE ATT&CK References
 
