@@ -10,7 +10,8 @@ tags: [ebpf linux]
 There's a particular detection I always wanted to write at Red Canary while working on the
 Cloud Workload Protection project: downloading a file and piping directly into a shell.
 
-This is a [well-known bad practice](https://kodekloud.com/blog/is-it-safe-to-pipe-curl-into-bash/), but it's [incredibly common](https://kubikpixel.github.io/pipeinstall/), especially in Linux malware.
+This is a [well-known bad practice](https://kodekloud.com/blog/is-it-safe-to-pipe-curl-into-bash/), but it's
+[incredibly common](https://kubikpixel.github.io/pipeinstall/), especially in Linux malware.
 
 ```sh
 $ curl example.local | sh
@@ -39,11 +40,12 @@ Anytime malware uses shell redirects or direct piping to a shell, we know an unn
 
 * [Mini Shai-Hulud](https://www.trendmicro.com/en_us/research/26/e/analyzing-teampcp-supply-chain-attacks.html) calls Python's `subprocess.run` function
 * Palo Alto's Unit42 [has also documented](https://unit42.paloaltonetworks.com/cve-2024-3400/) an exploit campaign where `wget` output is piped to `bash`
-* Red Canary [wrote about this technique years ago](https://www.zscaler.com/blogs/cybersecurity-best-practices/rocke-cryptominer) when analyzing the Rocke cryptojacking malware,
-    and trawling through several malicious shell scripts found on Pastebin:
+* Red Canary [wrote about this technique years ago](https://www.zscaler.com/blogs/cybersecurity-best-practices/rocke-cryptominer) when analyzing
+    the Rocke cryptojacking malware, and trawling through several malicious shell scripts found on Pastebin:
     [first]((https://www.zscaler.com/blogs/cybersecurity-best-practices/a-pastebin-scraper-steganography-and-a-persistent-linux-backdoor)),
     [second](https://www.zscaler.com/blogs/cybersecurity-best-practices/frankenstein-was-a-hack-the-copy-paste-cryptominer)
-* At a lower level, [Trend Micro has documented](https://www.trendmicro.com/en_us/research/22/c/cyclops-blink-sets-sights-on-asus-routers--.html) some malware called Cyclops Blink explicitly calling the `pipe()` glibc function when targeting Asus routers
+* At a lower level, [Trend Micro has documented](https://www.trendmicro.com/en_us/research/22/c/cyclops-blink-sets-sights-on-asus-routers--.html)
+    some malware called Cyclops Blink explicitly calling the `pipe()` glibc function when targeting Asus routers
 
 ## eBPF Pipemon
 
@@ -59,8 +61,8 @@ This means we need to identify the name of both the `src` process (the pipe writ
 ### Pipe Reader/Writer
 
 For every process, the PID should be tracked so we can gather additional metadata in userspace,
-and the name can be extracted from [/proc/$PID/comm](https://www.man7.org/linux/man-pages/man5/proc_pid_comm.5.html)
-or [/proc/$PID/exe](https://www.man7.org/linux/man-pages/man5/proc_pid_exe.5.html).
+and the name can be extracted from the process's [command](https://www.man7.org/linux/man-pages/man5/proc_pid_comm.5.html)
+or [pathname](https://www.man7.org/linux/man-pages/man5/proc_pid_exe.5.html).
 The direction, on the other hand, needs to be interpreted from the standard file descriptors (STDIN or STDOUT).
 
 We also can't just look at every process's file descriptors and look for a pipe reference,
@@ -76,7 +78,8 @@ neither of those processes can be the pipe originator. That really only leaves o
 
 The parent process (in our case likely a shell) creates the pipe with one of these syscalls, then passes either the read end
 or write end to the correct child process as a file descriptor. By monitoring this pipe creation process, we can keep state
-until we see the parent fork a new process and pass the file descriptor to it.
+until we see the parent [fork](https://www.man7.org/linux/man-pages/man2/fork.2.html) or
+[clone](https://www.man7.org/linux/man-pages/man2/clone.2.html) a new process and pass the file descriptor to it.
 
 ### Pipe Direction
 
@@ -84,14 +87,35 @@ Since the parent process is going to be the originator of both our pipe ends, we
 The reader end will have its STDIN (`/proc/$PID/fd/0`) replaced with our pipe file descriptor; the writer end will have its
 STDOUT (`/proc/$PID/fd/1`) replaced with the other pipe file descriptor.
 
-<!-- <TO BE CONTINUED> -->
+### Process Metadata
+
+Endpoint detection needs to provide a lot more than just a pipe creation and some process names, so we need to collect more process metadata.
+We already want the PID for the parent, reader, and writer to uniquely identify each process.
+If we are analyzing our own alert, we'll also probably ask the following questions:
+
+* Did any process run from an unusual directory? We need **process paths**
+* What URL did curl/wget interact with? We need the **reader's command line** to identify the full URL
+* What did our host actually connect to? We need the **network connection(s)**  that the read/writer initiated
+* What did the shell process do with the data? We need the **writer's command line** to interpret its behavior
+* Why did the parent process spawn the children? We need the **parent's command line** to possibly identify a cause
+* What system access did this activity have? We need the **user and group IDs** of every process involved
+
+All this is enrichment to our initial data; it's important to operationalize this type of detection, but technically none of it is *necessary*.
+
+Additionally, while this is more state tracking than metadata, we also need to track when processes exit or pipes are closed.
+This helps us avoid mixups if process PIDs or pipe IDs are reused.
+
+### Final Requirements
 
 Now we know we need:
 
-* The process PID
-* The process name via `/proc/$PID/comm` or `/proc/$PID$/exe`
 * The process creating the pipe via `pipe()` and `pipe2()` syscalls
-* Each process's standard input and standard output
+* The process creating the pipe reader and writer
+* The child process's standard input and standard output
+* Process PIDs so we can extract additional metadata in user space
+* Process names from `comm` or `exe` values
+* User and Group IDs from `status` or `loginuid` procfs entries
+* Network connections via `connect()` syscall
 
 ## MITRE ATT&CK References
 
