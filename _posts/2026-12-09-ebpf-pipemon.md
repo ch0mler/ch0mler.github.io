@@ -47,9 +47,10 @@ Anytime malware uses shell redirects or direct piping to a shell, we know an unn
 * At a lower level, [Trend Micro has documented](https://www.trendmicro.com/en_us/research/22/c/cyclops-blink-sets-sights-on-asus-routers--.html)
     some malware called Cyclops Blink explicitly calling the `pipe()` glibc function when targeting Asus routers
 
-## eBPF Pipemon
+## Developing the Pipe Monitor
 
-In order to write the pipe monitor, we first need to identify how we want to build our final detection. Something like:
+In order to detect this technique, we first need to identify how we want to write our detection,
+and then we can back our way into an implementation. Something like:
 
 ```py
 (src.startswith("curl") || src.startswith("wget")) &&
@@ -73,7 +74,7 @@ for some additional control via parameter flags. We don't really care about the 
 ### Pipe Creator
 
 The `pipe()` family of syscalls ([man page here](https://www.man7.org/linux/man-pages/man2/pipe.2.html)) returns both ends of the pipe
-as two file descriptors. We know the reader process and the writer process each only have access to one end of the pipe, so we know
+as two file descriptors. We know the reader process and the writer process each only have access to one end of the pipe, so
 neither of those processes can be the pipe originator. That really only leaves one process as our pipe creator: the parent process.
 
 The parent process (in our case likely a shell) creates the pipe with one of these syscalls, then passes either the read end
@@ -83,15 +84,18 @@ until we see the parent [fork](https://www.man7.org/linux/man-pages/man2/fork.2.
 
 ### Pipe Direction
 
-Since the parent process is going to be the originator of both our pipe ends, we also need some way of differentiating the two.
+Since the parent process is going to be the originator of our pipe, we also need some way of differentiating the two ends.
 The reader end will have its STDIN (`/proc/$PID/fd/0`) replaced with our pipe file descriptor; the writer end will have its
 STDOUT (`/proc/$PID/fd/1`) replaced with the other pipe file descriptor.
 
+We could also look at who is connected to STDERR (`/proc/$PID/fd/2`) or any other file descriptor, but best to start simple
+and focus on just one reader and one writer. If we were building this into a broader EDR sensor, it may make sense to be more comprehensive.
+
 ### Process Metadata
 
-Endpoint detection needs to provide a lot more than just a pipe creation and some process names, so we need to collect more process metadata.
-We already want the PID for the parent, reader, and writer to uniquely identify each process.
-If we are analyzing our own alert, we'll also probably ask the following questions:
+Endpoint detection needs to provide a lot more than just a pipe creation and some process names,
+so we should try to collect more process metadata. If we are analyzing our own alert, we'll
+probably ask some variation of the following questions:
 
 * Did any process run from an unusual directory? We need **process paths**
 * What URL did curl/wget interact with? We need the **reader's command line** to identify the full URL
@@ -99,6 +103,7 @@ If we are analyzing our own alert, we'll also probably ask the following questio
 * What did the shell process do with the data? We need the **writer's command line** to interpret its behavior
 * Why did the parent process spawn the children? We need the **parent's command line** to possibly identify a cause
 * What system access did this activity have? We need the **user and group IDs** of every process involved
+* (Bonus) What other processes might be related to this activity? We could gather the **cgroup** of every process involved
 
 All this is enrichment to our initial data; it's important to operationalize this type of detection,
 but technically none of it is *necessary*. If the procfs is unavailable, or if the process ends before
@@ -118,6 +123,7 @@ Now we know we need:
 * Process names from `comm` or `exe` values
 * User and Group IDs from `status` or `loginuid` procfs entries
 * Network connections via `connect()` syscall
+* Process `cgroup` entries to provide additional context and possibly related processes
 
 ## MITRE ATT&CK References
 
