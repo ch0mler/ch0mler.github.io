@@ -100,10 +100,12 @@ If we are analyzing our own alert, we'll also probably ask the following questio
 * Why did the parent process spawn the children? We need the **parent's command line** to possibly identify a cause
 * What system access did this activity have? We need the **user and group IDs** of every process involved
 
-All this is enrichment to our initial data; it's important to operationalize this type of detection, but technically none of it is *necessary*.
+All this is enrichment to our initial data; it's important to operationalize this type of detection,
+but technically none of it is *necessary*. If the procfs is unavailable, or if the process ends before
+we can collect all this data, then that is ok; we'll just treat this as best-effort.
 
-Additionally, while this is more state tracking than metadata, we also need to track when processes exit or pipes are closed.
-This helps us avoid mixups if process PIDs or pipe IDs are reused.
+Additionally, while this is more state tracking than metadata, we also need to track when processes exit or
+pipes are closed. This helps us avoid mixups if process PIDs or pipe IDs are reused.
 
 ### Final Requirements
 
