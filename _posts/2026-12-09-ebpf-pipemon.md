@@ -3,8 +3,8 @@ layout: post
 title: Monitoring Unnamed Pipes with eBPF
 permalink: /posts/ebpf-pipemon
 tags: [ebpf linux]
-mermaid: true
 ---
+{% include custom/mermaid.html %}
 
 [https://github.com/ch0mler/ebpf-pipemon](https://github.com/ch0mler/ebpf-pipemon)
 
