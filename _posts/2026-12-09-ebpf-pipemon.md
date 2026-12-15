@@ -78,9 +78,10 @@ as two file descriptors. We know the reader process and the writer process each 
 neither of those processes can be the pipe originator. That really only leaves one process as our pipe creator: the parent process.
 
 The parent process (in our case likely a shell) creates the pipe with one of these syscalls, then passes either the read end
-or write end to the correct child process as a file descriptor. By monitoring this pipe creation process, we can keep state
-until we see the parent [fork](https://www.man7.org/linux/man-pages/man2/fork.2.html) or
-[clone](https://www.man7.org/linux/man-pages/man2/clone.2.html) a new process and pass the file descriptor to it.
+or write end to the correct child process as a file descriptor, which sets up the correct end using the `dup()` or `dup2()` syscall.
+By monitoring this pipe creation process, we can keep state until we see the parent
+[fork](https://www.man7.org/linux/man-pages/man2/fork.2.html) or [clone](https://www.man7.org/linux/man-pages/man2/clone.2.html)
+a new process and pass the file descriptor to it.
 
 ### Pipe Direction
 
@@ -112,15 +113,75 @@ we can collect all this data, then that is ok; we'll just treat this as best-eff
 Additionally, while this is more state tracking than metadata, we also need to track when processes exit or
 pipes are closed. This helps us avoid mixups if process PIDs or pipe IDs are reused.
 
+### Triggering an Example
+
+We can easily trigger this locally with Python's built-in `http.server` command and `curl`.
+Create a shell script named `test.sh` or whatever with a single `whoami` command in it.
+
+Run the Python server with `python -m http.server` to start serving files up
+on `http://localhost:8000`, and download/pipe/execute our new script:
+
+```sh
+$ curl http://127.0.0.1:8000/test.sh | bash -
+```
+
+This should result in process activity like the following:
+
+```txt
+bash shell
+├── creates pipe: read end fd 3, write end fd 4
+├── curl
+│   ├── stdout → pipe write end (fd 4) via dup2
+│   └── connects to 127.0.0.1:8000 for /test.sh
+└── bash
+    ├── stdin ← pipe read end (fd 3) via dup2
+    └── runs whoami
+```
+
+#### Audit Log Validation
+
+A few simple auditd syscall rules shows us all the data we need, but it can be difficult to review
+and relate all of them. Here's my local custom ruleset for this test:
+
+```txt
+-a always,exit -F arch=b64 -S execve -S execveat -k process_creation
+-a always,exit -F arch=b64 -S connect -k netconn
+-a always,exit -F arch=b64 -S dup -S dup2 -k fd_dup
+-a always,exit -F arch=b64 -S pipe -S pipe2 -k pipe_creation
+```
+
+Running this, and then reviewing the output, shows the following program flow:
+
+```mermaid
+flowchart LR
+    shell["bash shell<br/>PID 156796<br/>TTY pts5"]
+    pipe(("<br/>pipe2() returns fds [3, 4]<br/>"))
+    curl["curl<br/>PID 156930<br/>execve() · "]
+    bash["bash -<br/>PID 156931<br/>execve() · "]
+    server["127.0.0.1:8000"]
+    whoami["whoami<br/>PID 156933<br/>execve() · "]
+
+    shell -->|"spawns"| curl
+    shell -->|"spawns"| bash
+    shell -->|"pipe2() returns fds [3, 4]"| pipe
+    curl -->|"dup2(4, 1) <br/>stdout to pipe"| pipe
+    pipe -->|"dup2(3, 0) br/>pipe to stdin"| bash
+    curl -->|"connect()"| server
+    bash -->|"parent PID 156931<br/>execve()"| whoami
+```
+
 ### Final Requirements
 
 Now we know we need:
 
 * The process creating the pipe via `pipe()` and `pipe2()` syscalls
-* The process creating the pipe reader and writer
+* The child processes receiving the pipe descriptors via `dup()` or `dup2()` syscalls
 * The child process's standard input and standard output
-* Process PIDs so we can extract additional metadata in user space
 * Process names from `comm` or `exe` values
+
+It would also be really nice to have:
+
+* Process PIDs so we can extract additional metadata in user space
 * User and Group IDs from `status` or `loginuid` procfs entries
 * Network connections via `connect()` syscall
 * Process `cgroup` entries to provide additional context and possibly related processes
