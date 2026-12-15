@@ -3,6 +3,7 @@ layout: post
 title: Monitoring Unnamed Pipes with eBPF
 permalink: /posts/ebpf-pipemon
 tags: [ebpf linux]
+mermaid: true
 ---
 
 [https://github.com/ch0mler/ebpf-pipemon](https://github.com/ch0mler/ebpf-pipemon)
@@ -47,7 +48,7 @@ Anytime malware uses shell redirects or direct piping to a shell, we know an unn
 * At a lower level, [Trend Micro has documented](https://www.trendmicro.com/en_us/research/22/c/cyclops-blink-sets-sights-on-asus-routers--.html)
     some malware called Cyclops Blink explicitly calling the `pipe()` glibc function when targeting Asus routers
 
-## Developing the Pipe Monitor
+## Pipe Monitor Requirements
 
 In order to detect this technique, we first need to identify how we want to write our detection,
 and then we can back our way into an implementation. Something like:
@@ -185,6 +186,18 @@ It would also be really nice to have:
 * User and Group IDs from `status` or `loginuid` procfs entries
 * Network connections via `connect()` syscall
 * Process `cgroup` entries to provide additional context and possibly related processes
+
+## Developing the Pipe Monitor
+
+We could just keep the audit rules we have and detect on them, but that's going to be quite noisy.
+Nearly every process stemming from a shell, including scheduled tasks and non-interactive processes,
+will invoke `pipe` and `dup` syscalls. Additionally, based on personal experience, simply monitoring all
+`connect` and `execve` calls on a server can exhaust disk usage very quickly - especially a public facing one.
+
+Instead of using the auditd service, a lot of sensors have been rebuilt in the last ~5 years using eBPF.
+This lets them have greater visibility into the system using a safe language that provides the same level of
+access as kernel modules without the danger of running privileged code unabated. With eBPF, we can install
+hooks on our syscalls and track how pipes are used in shell commands.  
 
 ## MITRE ATT&CK References
 
