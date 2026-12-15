@@ -199,6 +199,67 @@ This lets them have greater visibility into the system using a safe language tha
 access as kernel modules without the danger of running privileged code unabated. With eBPF, we can install
 hooks on our syscalls and track how pipes are used in shell commands.  
 
+### Building with eBPF
+
+Admittedly, I am not a low-level developer. When starting this project, I could only describe eBPF at a high level,
+and this is my first time getting even a little hands on with it. Thankfully, we do have some pretty capable LLMs
+that can build software like they're trained for it. To start building correctly, we need to guide our coding agent on what we want.
+
+With all the work we previously did, we have a solid idea of what data we need to collect and where we need to collect.
+However, just saying "build me an eBPF program" isn't terribly useful. Which version of eBPF? What kernels are we targeting?
+What features exist? For our case, we are just building a PoC, so we can assume a lot of modern features and a newer kernel are used.
+
+### Preparing the Agent
+
+To do all this, I started with an agent skill just focused on the process of building eBPF and answering these basic questions:
+
+[linux-ebpf-development/SKILL.md](https://github.com/ch0mler/ebpf-pipemon/blob/main/.github/skills/linux-ebpf-development/SKILL.md)
+
+We also know we'll want to use a test VM as our build environment; we need to provide a QEMU image
+(this [Ubuntu Cloud image](https://cloud-images.ubuntu.com/resolute/current/) will do) and a build script so
+the LLM doesn't have to rediscover how to build a test VM every time we make a program change.
+
+[linux-ebpf-vm-validation/SKILL.md](https://github.com/ch0mler/ebpf-pipemon/blob/main/.github/skills/linux-ebpf-vm-validation/SKILL.md)
+
+Building an agent skill is useful here, but the environment building and testing should be very deterministic to ensure
+test runs are comparable - we need a script. Just like the skill creation process, we can prompt our agent to build these as well.
+
+[linux-ebpf-vm-validation/scripts/validate_ebpf_qemu.sh](https://github.com/ch0mler/ebpf-pipemon/blob/main/.github/skills/linux-ebpf-vm-validation/scripts/validate_ebpf_qemu.sh)
+
+[linux-ebpf-vm-validation/scripts/create_ebpf_test_image.sh](https://github.com/ch0mler/ebpf-pipemon/blob/main/.github/skills/linux-ebpf-vm-validation/scripts/create_ebpf_test_image.sh)
+
+Finally, I like to create a project plan before building anything of medium complexity, and a new eBPF project is complex to me.
+For the most part, my project plans are essentially requirements documents with some design choices and reasoning added in.
+I like to work from our end goal (in this case detecting `curl|bash`) backwards to the specific data and suggested places to collect it from.
+I've found using suggestions and asking an agent questions during planning are important here. There are a lot of areas I don't have
+first-hand knowledge in, and the questions help me understand the agent's reasoning for why some design assumptions are good and why some
+need to be thrown in the bin.
+
+Additionally, with agent-based building, the project plan changes if the code changes significantly too. This provides me a good summary of
+the agent's thought process if it makes large or complex changes that aren't immediately apparent, thereby helping me review its code better.
+
+[PROJECT_SUMMARY.md](https://github.com/ch0mler/ebpf-pipemon/blob/main/PROJECT_SUMMARY.md)
+
+In this project, you can see this happening in commit [a8dfdc7](https://github.com/ch0mler/ebpf-pipemon/commit/a8dfdc7ae6d30b5b22328af31b3b8d80e8d4e594).
+At first, the agent included a few other legitimate methods of generating pipes and sharing them between processes, which I didn't understand.
+After some further testing and scrutiny, I used the project plan document to question why those were included and ultimately decided they
+aren't relevant to my overall goal of detecting scripts piped directly into shell processes, or interpreters performing suspicious operations.
+
+### Final Monitor
+
+Let's take a peek at the final output:
+
+```sh
+event=pipe_summary pipe_id=36 creator_pid=1520 creator_syscall=pipe2 creator_flags=0x00000000 creator_comm="ebpf-validation" creator_exe="/usr/bin/bash" creator_cmdline="/bin/bash /tmp/ebpf-validation-helper" creator_cgroup_path="/user.slice/user-1000.slice/session-5.scope" parent_pid=1513 parent_comm="sudo" parent_exe="/usr/lib/cargo/bin/sudo" parent_cmdline="sudo -n /tmp/ebpf-validation-helper" connections=2
+event=pipe_connection pipe_id=36 side=reader pid=1749 comm="tr" exe="/usr/lib/cargo/bin/coreutils/tr" cmdline="tr a-z A-Z" cgroup_path="/user.slice/user-1000.slice/session-5.scope"
+event=pipe_connection pipe_id=36 side=writer pid=1748 comm="ebpf-validation" exe="/usr/bin/bash" cmdline="/bin/bash /tmp/ebpf-validation-helper" cgroup_path="/user.slice/user-1000.slice/session-5.scope"
+event=pipe_summary pipe_id=38 creator_pid=1750 creator_syscall=pipe2 creator_flags=0x00080000 creator_comm="python3" creator_exe="/usr/bin/python3.14" creator_cmdline="python3" creator_cgroup_path="/user.slice/user-1000.slice/session-5.scope" parent_pid=1520 parent_comm="ebpf-validation" parent_exe="/usr/bin/bash" parent_cmdline="/bin/bash /tmp/ebpf-validation-helper" connections=0
+event=pipe_summary pipe_id=37 creator_pid=1750 creator_syscall=pipe2 creator_flags=0x00000000 creator_comm="ebpf-validation" creator_exe="/usr/bin/bash" creator_cmdline="/bin/bash /tmp/ebpf-validation-helper" creator_cgroup_path="/user.slice/user-1000.slice/session-5.scope" parent_pid=1520 parent_comm="ebpf-validation" parent_exe="/usr/bin/bash" parent_cmdline="/bin/bash /tmp/ebpf-validation-helper" connections=1
+event=pipe_connection pipe_id=37 side=reader pid=1750 comm="python3" exe="/usr/bin/python3.14" cmdline="python3" cgroup_path="/user.slice/user-1000.slice/session-5.scope"
+```
+
+...TO BE CONTINUED...
+
 ## MITRE ATT&CK References
 
 * [ATT&CK Technique T1559: Inter-Process Communication](https://attack.mitre.org/techniques/T1559/)
