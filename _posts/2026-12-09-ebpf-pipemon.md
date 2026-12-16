@@ -335,7 +335,14 @@ memcpy(metadata->cgroup_path, line + 3, cgroup_path_len);
 
 ### Final Monitor
 
-Let's take a peek at the final output:
+Now, this eBPF monitor is not ready for production deployment. If we were building a more comprehensive solution,
+we'd want to carefully scrutinize its resource consumption, ensure we have memory and error tracking really tightened up,
+and dig into some of those pipe creation methods that I intentionally removed to be extra comprehensive. In my experience,
+companies that deploy Linux endpoint monitors are highly sensitive to production outages, so they really scrutinize
+the resource impact a lot more than even the feature set.
+
+Even still, our goal is not to sell this to a company as an EDR solution, so I'm pretty pleased with how it works for now.
+Let's take a peek at the final output and ensure we can use it to build the detection we want:
 
 ```sh
 event=pipe_summary pipe_id=36 creator_pid=1520 creator_syscall=pipe2 creator_flags=0x00000000 creator_comm="ebpf-validation" creator_exe="/usr/bin/bash" creator_cmdline="/bin/bash /tmp/ebpf-validation-helper" creator_cgroup_path="/user.slice/user-1000.slice/session-5.scope" parent_pid=1513 parent_comm="sudo" parent_exe="/usr/lib/cargo/bin/sudo" parent_cmdline="sudo -n /tmp/ebpf-validation-helper" connections=2
@@ -346,7 +353,63 @@ event=pipe_summary pipe_id=37 creator_pid=1750 creator_syscall=pipe2 creator_fla
 event=pipe_connection pipe_id=37 side=reader pid=1750 comm="python3" exe="/usr/bin/python3.14" cmdline="python3" cgroup_path="/user.slice/user-1000.slice/session-5.scope"
 ```
 
-...TO BE CONTINUED...
+### Sigma Correlation
+
+Most SIEMs would be able to do this easily, but for our purposes the output should be
+easy enough to read to make a correlation Sigma rule.
+
+These two event rules select the reader and writer `pipe_connection` records; the correlation
+then requires both rules to match with the same `pipe_id` within one minute.
+
+```yaml
+---
+title: Pipe Connection Reader Is Downloader
+id: 894f80d2-8e32-4e8e-a2c7-bff97c5ad116
+status: test
+logsource:
+  product: linux
+  service: ebpf_pipemon
+detection:
+  selection:
+    event: pipe_connection
+    side: reader
+    comm|contains:
+      - curl
+      - wget
+  condition: selection
+---
+title: Pipe Connection Writer Is Shell
+id: 5300ae18-2c2d-43e4-8e60-9cc10fb32eab
+status: test
+logsource:
+  product: linux
+  service: ebpf_pipemon
+detection:
+  selection:
+    event: pipe_connection
+    side: writer
+    comm|endswith: sh
+  condition: selection
+---
+title: Download and Pipe to Shell
+id: 49a93e5c-8452-42f3-a736-29628c07d1ee
+status: test
+correlation:
+  type: temporal
+  rules:
+    - 894f80d2-8e32-4e8e-a2c7-bff97c5ad116
+    - 5300ae18-2c2d-43e4-8e60-9cc10fb32eab
+  group-by:
+    - pipe_id
+  timespan: 1m
+  condition:
+    gte: 2
+level: medium
+```
+
+Save these as separate rule files and adjust the `logsource` to match your Sigma pipeline's
+mapping for the monitor output. The correlation is unordered: it matches if both sides are
+observed for the same `pipe_id` within the time window, regardless of which event arrives first.
 
 ## MITRE ATT&CK References
 
