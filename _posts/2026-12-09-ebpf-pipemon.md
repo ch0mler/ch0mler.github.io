@@ -197,7 +197,13 @@ will invoke `pipe` and `dup` syscalls. Additionally, based on personal experienc
 Instead of using the auditd service, a lot of sensors have been rebuilt in the last ~5 years using eBPF.
 This lets them have greater visibility into the system using a safe language that provides the same level of
 access as kernel modules without the danger of running privileged code unabated. With eBPF, we can install
-hooks on our syscalls and track how pipes are used in shell commands.  
+hooks on our syscalls and track how pipes are used in shell commands.
+
+Now, we can't have eveerything sitting in kernel code - some of the data absolutely needs elevated visibility
+into kernel events, but a lot of it does not. Earlier I mentioned some "nice to haves" like command lines,
+user IDs, and cgroup entries; this is the perfect data to move into a userspace helper.
+We can technically collect all of this with inside an eBPF helper, but since it's not critical data for this
+project to run, collecting it in user space helps us avoid some added complexity.
 
 ### Building with eBPF
 
@@ -245,6 +251,88 @@ At first, the agent included a few other legitimate methods of generating pipes 
 After some further testing and scrutiny, I used the project plan document to question why those were included and ultimately decided they
 aren't relevant to my overall goal of detecting scripts piped directly into shell processes, or interpreters performing suspicious operations.
 
+### How the Monitor Works
+
+At a really high level, we want to:
+
+1. Fire an event when a chosen syscall is executed
+2. Store related data in a shared state
+3. Retrieve the stored data via a user-space helper
+4. Organize data across syscalls into process-like activities
+    (e.g. combine `fork`, `execve`, `pipe`, and `dup` syscalls under a single process summary)
+5. Write process summaries to a log file for later reference
+
+When firing an event, the `SEC` macro can be used with a syscall name to identify the proper hook to place:
+
+```c
+// an example macro placing a hook on the fork() syscall
+SEC("tracepoint/syscalls/sys_enter_fork")
+```
+
+For saving state, we can collect process data in a struct (`bpf_get_current_pid_tgid()`) and use
+a bpf map to save it (`bpf_map_update_elem()`). Some additional metadata can also be collected at this point if it
+makes sense, such as the process command (`bpf_get_current_comm()`), which is our fallback if the full path is unavailable.
+
+```c
+int remember_call(unsigned long arg1, unsigned long arg2, __u32 flags, __u32 call) {
+    __u64 pid_tgid = bpf_get_current_pid_tgid();
+    struct pending_call pending = {
+        .arg1 = arg1,
+        .arg2 = arg2,
+        .flags = flags,
+        .call = call,
+    };
+
+    if (bpf_map_update_elem(&pending_calls, &pid_tgid, &pending, BPF_ANY))
+        increment_stat(PIPE_STAT_PENDING_UPDATE_FAILURES);
+
+    return 0;
+}
+```
+
+On the user-space side, we need to attach to our load eBPF program, watch the program's emitted events, and react accordingly.
+Something like the following:
+
+```c
+skel = pipe_monitor_bpf__open();
+pipe_monitor_bpf__load(skel);
+pipe_monitor_bpf__attach(skel);
+ring = ring_buffer__new(bpf_map__fd(skel->maps.events), handle_event, NULL, NULL);
+```
+
+Once we start receiving events, this side simply copies elements from the ring buffer in kernel-space back into user-space,
+organizes them based on our needs (pipe summaries, connections, directions, etc.), and then performs our various
+metadata lookups. *Note*: The below code snips out a lot of logic for general readability.
+
+```c
+// full process path
+readlink(proc_path, metadata->exe, sizeof(metadata->exe) - 1);
+...
+// process command line
+snprintf(proc_path, sizeof(proc_path), "/proc/%u/cmdline", pid);
+/* proc cmdline is NUL-separated argv; render it as a readable line. */
+for (ssize_t i = 0; i < cmdline_len; i++) {
+    if (metadata->cmdline[i] == '\0')
+        metadata->cmdline[i] = ' ';
+}
+metadata->cmdline[cmdline_len] = '\0';
+...
+// full name, UID, and parent PID
+snprintf(proc_path, sizeof(proc_path), "/proc/%u/status", pid);
+strncmp(line, "Name:", 5)
+metadata->comm[name_len] = '\0';
+sscanf(line, "Uid:%u", &value)
+metadata->uid = (int)value;
+sscanf(line, "PPid:%u", &value)
+metadata->ppid = (int)value;
+...
+// cgroup path
+snprintf(proc_path, sizeof(proc_path), "/proc/%u/cgroup", pid)
+strncmp(line, "0::", 3)
+/* the "line + 3" means chop off the '0::' prefix that we used to find the correct path */
+memcpy(metadata->cgroup_path, line + 3, cgroup_path_len);
+```
+
 ### Final Monitor
 
 Let's take a peek at the final output:
@@ -266,3 +354,7 @@ event=pipe_connection pipe_id=37 side=reader pid=1750 comm="python3" exe="/usr/b
 * [Detect Abuse of Inter-Process Communication (T1559)](https://attack.mitre.org/detectionstrategies/DET0493/)
 * [ATT&CK Data Components: Named Pipe Metadata](https://attack.mitre.org/datacomponents/DC0048/)
     * Notice there is no "unnamed pipe" data component - a blind spot!
+
+## Additional Sources
+
+* [Falco: Tracing System Calls Using eBPF - Part 1](https://falco.org/blog/tracing-syscalls-using-ebpf-part-1/)
